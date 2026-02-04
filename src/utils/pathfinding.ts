@@ -1,8 +1,45 @@
 // Pathfinding utilities for hex grids
-import { hexDistance, hexNeighbors, hexKey, type HexCoord } from './hexMath';
+import { hexDistance, hexNeighbors, hexKey, hexToPixel, type HexCoord } from './hexMath';
 
 /**
- * A* pathfinding on a hex grid
+ * Calculate Euclidean pixel distance between two hex coordinates
+ * Used as tie-breaker for straighter paths
+ */
+function euclideanDistance(q1: number, r1: number, q2: number, r2: number): number {
+  const p1 = hexToPixel(q1, r1);
+  const p2 = hexToPixel(q2, r2);
+  const dx = p2.x - p1.x;
+  const dy = p2.y - p1.y;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+
+/**
+ * Cross product magnitude for tie-breaking - penalizes deviation from straight line
+ */
+function crossProductDeviation(
+  startQ: number, startR: number,
+  endQ: number, endR: number,
+  currentQ: number, currentR: number,
+): number {
+  const start = hexToPixel(startQ, startR);
+  const end = hexToPixel(endQ, endR);
+  const current = hexToPixel(currentQ, currentR);
+  
+  // Vector from start to end
+  const dx1 = end.x - start.x;
+  const dy1 = end.y - start.y;
+  
+  // Vector from start to current
+  const dx2 = current.x - start.x;
+  const dy2 = current.y - start.y;
+  
+  // Cross product magnitude (absolute value)
+  return Math.abs(dx1 * dy2 - dy1 * dx2);
+}
+
+/**
+ * A* pathfinding on a hex grid with straight-line preference
+ * Uses Euclidean distance tie-breaker to prefer paths closer to straight line
  * @param startQ Starting hex Q coordinate
  * @param startR Starting hex R coordinate
  * @param endQ Target hex Q coordinate
@@ -17,6 +54,9 @@ export function calculatePath(
   endR: number,
   validHexes: Set<string>,
 ): HexCoord[] {
+  // Small tie-breaker weight to prefer straighter paths
+  const TIE_BREAKER = 0.001;
+  
   const openSet: Array<{ q: number; r: number; g: number; f: number }> = [];
   const closedSet = new Set<string>();
   
@@ -61,7 +101,14 @@ export function calculatePath(
       
       const g = current.g + 1;
       const h = hexDistance(neighbor.q, neighbor.r, endQ, endR);
-      const f = g + h;
+      
+      // Add tie-breaker based on how close the path is to a straight line
+      // Use cross-product deviation - lower means closer to straight line
+      const deviation = crossProductDeviation(startQ, startR, endQ, endR, neighbor.q, neighbor.r);
+      const euclidean = euclideanDistance(neighbor.q, neighbor.r, endQ, endR);
+      
+      // f = g + h + small tie-breakers for straight paths
+      const f = g + h + (deviation * TIE_BREAKER * 0.01) + (euclidean * TIE_BREAKER);
       
       const existing = openSet.find((n) => n.q === neighbor.q && n.r === neighbor.r);
       if (existing) {

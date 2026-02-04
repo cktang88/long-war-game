@@ -28,6 +28,11 @@ export interface Hex {
 // Army
 export type Stance = 'march' | 'standard' | 'capture' | 'entrenched';
 
+export interface Waypoint {
+  q: number;
+  r: number;
+}
+
 export interface Army {
   id: number;
   owner: number;
@@ -37,10 +42,9 @@ export interface Army {
   maxHealth: number;
   damage: number;
   stance: Stance;
-  targetQ: number | null;
-  targetR: number | null;
+  waypoints: Waypoint[];  // Queue of destinations (shift+click to add)
   moveProgress: number;
-  path: Array<{ q: number; r: number }>;
+  path: Array<{ q: number; r: number }>;  // Current calculated path to next waypoint
 }
 
 // Player

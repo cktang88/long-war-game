@@ -86,10 +86,19 @@ export function gameScene(k: K): void {
 
     const hex = getHex(state, q, r);
     if (hex) {
-      state.selectedArmy.targetQ = q;
-      state.selectedArmy.targetR = r;
-      state.selectedArmy.moveProgress = 0;
-      console.log("Army moving to:", q, r);
+      const isShiftHeld = k.isKeyDown("shift");
+      
+      if (isShiftHeld) {
+        // Queue waypoint (add to existing waypoints)
+        state.selectedArmy.waypoints.push({ q, r });
+        console.log("Queued waypoint:", q, r, "Total:", state.selectedArmy.waypoints.length);
+      } else {
+        // Replace all waypoints with new destination
+        state.selectedArmy.waypoints = [{ q, r }];
+        state.selectedArmy.path = [];  // Clear current path to recalculate
+        state.selectedArmy.moveProgress = 0;
+        console.log("Army moving to:", q, r);
+      }
     }
   });
 
@@ -182,8 +191,7 @@ function createArmyData(
     maxHealth: 100,
     damage: 10,
     stance: "standard",
-    targetQ: null,
-    targetR: null,
+    waypoints: [],
     moveProgress: 0,
     path: [],
   };
@@ -336,20 +344,30 @@ function drawHex(k: K, data: Hex): void {
 
 function drawArmy(k: K, data: Army, state: GameState): void {
   const pc = PLAYER_COLORS[data.owner] || [255, 255, 255];
+  const currentPixel = hexToPixel(data.q, data.r);
 
-  // Draw path and destination if army has a target
-  if (data.targetQ !== null && data.targetR !== null) {
+  // Draw path and waypoints if army has destinations
+  if (data.waypoints.length > 0) {
     const validHexes = getValidHexKeys(state);
-    const path = calculatePath(data.q, data.r, data.targetQ, data.targetR, validHexes);
+    
+    // Build full path through all waypoints
+    const fullPath: Array<{ q: number; r: number }> = [{ q: data.q, r: data.r }];
+    let lastPos = { q: data.q, r: data.r };
+    
+    for (const waypoint of data.waypoints) {
+      const segmentPath = calculatePath(lastPos.q, lastPos.r, waypoint.q, waypoint.r, validHexes);
+      // Skip first point of each segment (it's the same as last point of previous)
+      fullPath.push(...segmentPath.slice(1));
+      lastPos = waypoint;
+    }
     
     // Draw path lines
-    if (path.length > 1) {
-      for (let i = 0; i < path.length - 1; i++) {
-        const from = path[i];
-        const to = path[i + 1];
+    if (fullPath.length > 1) {
+      for (let i = 0; i < fullPath.length - 1; i++) {
+        const from = fullPath[i];
+        const to = fullPath[i + 1];
         const fromPixel = hexToPixel(from.q, from.r);
         const toPixel = hexToPixel(to.q, to.r);
-        const currentPixel = hexToPixel(data.q, data.r);
         
         // Draw relative to army position
         k.drawLine({
@@ -362,25 +380,44 @@ function drawArmy(k: K, data: Army, state: GameState): void {
       }
     }
     
-    // Draw destination marker
-    const destPixel = hexToPixel(data.targetQ, data.targetR);
-    const currentPixel = hexToPixel(data.q, data.r);
-    const dx = destPixel.x - currentPixel.x;
-    const dy = destPixel.y - currentPixel.y;
-    
-    // Pulsing ring at destination
-    k.drawCircle({
-      pos: k.vec2(dx, dy),
-      radius: 15,
-      fill: false,
-      outline: { width: 3, color: k.rgb(pc[0], pc[1], pc[2]) },
-      opacity: 0.8,
-    });
-    k.drawCircle({
-      pos: k.vec2(dx, dy),
-      radius: 8,
-      color: k.rgb(pc[0], pc[1], pc[2]),
-      opacity: 0.4,
+    // Draw waypoint markers
+    data.waypoints.forEach((waypoint, index) => {
+      const wpPixel = hexToPixel(waypoint.q, waypoint.r);
+      const dx = wpPixel.x - currentPixel.x;
+      const dy = wpPixel.y - currentPixel.y;
+      
+      const isFinalDestination = index === data.waypoints.length - 1;
+      
+      // Ring at waypoint
+      k.drawCircle({
+        pos: k.vec2(dx, dy),
+        radius: isFinalDestination ? 15 : 10,
+        fill: false,
+        outline: { width: isFinalDestination ? 3 : 2, color: k.rgb(pc[0], pc[1], pc[2]) },
+        opacity: isFinalDestination ? 0.8 : 0.5,
+      });
+      
+      // Filled center for final destination
+      if (isFinalDestination) {
+        k.drawCircle({
+          pos: k.vec2(dx, dy),
+          radius: 8,
+          color: k.rgb(pc[0], pc[1], pc[2]),
+          opacity: 0.4,
+        });
+      }
+      
+      // Waypoint number (for queued waypoints)
+      if (data.waypoints.length > 1) {
+        k.drawText({
+          text: String(index + 1),
+          pos: k.vec2(dx, dy),
+          size: 10,
+          anchor: "center",
+          color: k.rgb(255, 255, 255),
+          outline: { width: 2, color: k.rgb(0, 0, 0) },
+        });
+      }
     });
     
     // Draw time until next move
@@ -431,20 +468,30 @@ function updateMovement(state: GameState, dt: number): void {
   const MOVE_TIME = 30 * 60 * 1000;
 
   state.armies.forEach((army) => {
-    if (army.targetQ === null || army.targetR === null) return;
-    if (army.q === army.targetQ && army.r === army.targetR) {
-      army.targetQ = null;
-      army.targetR = null;
+    // No waypoints means no movement
+    if (army.waypoints.length === 0) return;
+    
+    const currentWaypoint = army.waypoints[0];
+    
+    // Check if we've reached current waypoint
+    if (army.q === currentWaypoint.q && army.r === currentWaypoint.r) {
+      // Remove completed waypoint
+      army.waypoints.shift();
       army.path = [];
-      return;
+      
+      // If no more waypoints, we're done
+      if (army.waypoints.length === 0) {
+        return;
+      }
     }
 
-    // Calculate/update path if needed
+    // Calculate/update path to current waypoint if needed
+    const targetWaypoint = army.waypoints[0];
     if (army.path.length === 0 || 
-        army.path[army.path.length - 1].q !== army.targetQ || 
-        army.path[army.path.length - 1].r !== army.targetR) {
+        army.path[army.path.length - 1].q !== targetWaypoint.q || 
+        army.path[army.path.length - 1].r !== targetWaypoint.r) {
       const validHexes = getValidHexKeys(state);
-      army.path = calculatePath(army.q, army.r, army.targetQ, army.targetR, validHexes);
+      army.path = calculatePath(army.q, army.r, targetWaypoint.q, targetWaypoint.r, validHexes);
     }
 
     army.moveProgress += (dt / MOVE_TIME) * 100;
