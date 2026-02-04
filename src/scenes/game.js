@@ -227,35 +227,38 @@ function drawHex(k, data) {
 
   // Fill based on type
   const tc = TYPE_COLORS[data.type] || TYPE_COLORS.empty;
-  k.drawPolygon({ pts: corners, fill: k.rgb(tc[0], tc[1], tc[2]) });
+  k.drawPolygon({ pts: corners, color: k.rgb(tc[0], tc[1], tc[2]) });
 
   // Owner tint
   if (data.owner !== null) {
     const pc = PLAYER_COLORS[data.owner] || [255, 255, 255];
     const col = k.rgb(pc[0], pc[1], pc[2]);
     col.a = 0.4;
-    k.drawPolygon({ pts: corners, fill: col });
+    k.drawPolygon({ pts: corners, color: col });
   }
 
   // Resource dot
   if (data.type === 'resource' && data.resourceType) {
     const rc = RES_COLORS[data.resourceType];
-    k.drawCircle({ pos: k.vec2(0, 0), radius: 8, fill: k.rgb(rc[0], rc[1], rc[2]) });
+    k.drawCircle({ pos: k.vec2(0, 0), radius: 8, color: k.rgb(rc[0], rc[1], rc[2]) });
   }
 
   // City square
   if (data.type === 'city') {
-    k.drawRect({ pos: k.vec2(-8, -8), width: 16, height: 16, fill: k.rgb(255, 255, 255) });
+    k.drawRect({ pos: k.vec2(-8, -8), width: 16, height: 16, color: k.rgb(255, 255, 255) });
   }
 
-  // Border
-  k.drawPolygon({ pts: corners, fill: false, outline: { width: 1, color: k.rgb(85, 85, 119) } });
+  // Border - draw lines between corners
+  for (let i = 0; i < corners.length; i++) {
+    const next = (i + 1) % corners.length;
+    k.drawLine({ p1: corners[i], p2: corners[next], width: 1, color: k.rgb(85, 85, 119) });
+  }
 
   // Capture bar
   if (data.captureProgress > 0) {
     const w = SIZE * 1.2;
-    k.drawRect({ pos: k.vec2(-w/2, SIZE * 0.6), width: w, height: 4, fill: k.rgb(51, 51, 51) });
-    k.drawRect({ pos: k.vec2(-w/2, SIZE * 0.6), width: w * data.captureProgress / 100, height: 4, fill: k.rgb(255, 255, 0) });
+    k.drawRect({ pos: k.vec2(-w/2, SIZE * 0.6), width: w, height: 4, color: k.rgb(51, 51, 51) });
+    k.drawRect({ pos: k.vec2(-w/2, SIZE * 0.6), width: w * data.captureProgress / 100, height: 4, color: k.rgb(255, 255, 0) });
   }
 }
 
@@ -267,15 +270,15 @@ function drawArmy(k, data) {
   // Triangle
   k.drawPolygon({
     pts: [k.vec2(0, -12), k.vec2(-10, 10), k.vec2(10, 10)],
-    fill: k.rgb(pc[0], pc[1], pc[2]),
+    color: k.rgb(pc[0], pc[1], pc[2]),
     outline: { width: 2, color: k.rgb(255, 255, 255) },
   });
 
   // Health bar
   const hp = data.health / data.maxHealth;
   const hpCol = hp > 0.5 ? [0, 255, 0] : hp > 0.25 ? [255, 255, 0] : [255, 0, 0];
-  k.drawRect({ pos: k.vec2(-10, 14), width: 20, height: 3, fill: k.rgb(51, 51, 51) });
-  k.drawRect({ pos: k.vec2(-10, 14), width: 20 * hp, height: 3, fill: k.rgb(hpCol[0], hpCol[1], hpCol[2]) });
+  k.drawRect({ pos: k.vec2(-10, 14), width: 20, height: 3, color: k.rgb(51, 51, 51) });
+  k.drawRect({ pos: k.vec2(-10, 14), width: 20 * hp, height: 3, color: k.rgb(hpCol[0], hpCol[1], hpCol[2]) });
 }
 
 // Movement system

@@ -33,7 +33,7 @@ export function createHelp(k) {
       pos: k.vec2(-width, -height),
       width: width,
       height: height,
-      fill: bg,
+      color: bg,
       radius: 4,
     });
 

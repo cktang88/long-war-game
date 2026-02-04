@@ -27,7 +27,7 @@ export function createSidebar(k, state, onProduceArmy) {
       pos: k.vec2(0, 0),
       width: 200,
       height: k.height() - 40,
-      fill: bg,
+      color: bg,
     });
 
     let y = 20;

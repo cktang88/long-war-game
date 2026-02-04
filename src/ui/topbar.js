@@ -21,7 +21,7 @@ export function createTopBar(k, state) {
       pos: k.vec2(0, 0),
       width: k.width(),
       height: 40,
-      fill: k.rgb(26, 26, 46),
+      color: k.rgb(26, 26, 46),
     });
 
     // Player indicator
@@ -29,7 +29,7 @@ export function createTopBar(k, state) {
       pos: k.vec2(10, 8),
       width: 24,
       height: 24,
-      fill: k.rgb(pc[0], pc[1], pc[2]),
+      color: k.rgb(pc[0], pc[1], pc[2]),
     });
     k.drawText({
       text: `P${state.currentPlayerId + 1}`,

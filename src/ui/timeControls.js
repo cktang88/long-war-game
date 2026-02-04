@@ -20,7 +20,7 @@ export function createTimeControls(k, state) {
       pos: k.vec2(0, 0),
       width: 290,
       height: 50,
-      fill: bg,
+      color: bg,
       radius: 4,
     });
 
@@ -33,7 +33,7 @@ export function createTimeControls(k, state) {
         pos: k.vec2(x, 10),
         width: 45,
         height: 30,
-        fill: isActive ? k.rgb(74, 158, 255) : k.rgb(58, 58, 90),
+        color: isActive ? k.rgb(74, 158, 255) : k.rgb(58, 58, 90),
         radius: 4,
       });
       k.drawText({
