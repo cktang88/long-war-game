@@ -426,7 +426,7 @@ function updateCapture(state: GameState, dt: number): void {
 }
 
 function updateResources(state: GameState, dt: number): void {
-  const RATE = 10;
+  const RATE = 100;
   const MS_PER_HOUR = 60 * 60 * 1000;
 
   state.hexes.forEach((hex) => {
