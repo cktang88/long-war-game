@@ -12,6 +12,8 @@ import { createSidebar } from "../ui/sidebar";
 import { createTimeControls, setupTimeControls } from "../ui/timeControls";
 import { createHelp } from "../ui/help";
 import { pixelToHex, hexToPixel } from "../utils/hexMath";
+import { calculatePath } from "../utils/pathfinding";
+import { formatGameTime } from "../utils/time";
 import type { GameState, Hex, Army } from "../types";
 
 type K = KAPLAYCtx;
@@ -104,7 +106,7 @@ export function gameScene(k: K): void {
 
     const army = createArmyData(state, state.currentPlayerId, hex.q, hex.r);
     const { x, y } = hexToPixel(hex.q, hex.r);
-    const visual = createArmyObject(k, mapContainer, army, x, y, onArmyClick);
+    const visual = createArmyObject(k, mapContainer, army, x, y, onArmyClick, state);
     armyVisuals.set(army.id, visual);
 
     console.log("Produced army at", hex.q, hex.r);
@@ -218,6 +220,7 @@ function createArmyObject(
   x: number,
   y: number,
   onClick: (army: Army) => void,
+  state: GameState,
 ): GameObj {
   const army = parent.add([
     k.pos(x, y),
@@ -229,7 +232,7 @@ function createArmyObject(
   ]);
 
   army.onDraw(() =>
-    drawArmy(k, (army as GameObj & { armyData: Army }).armyData),
+    drawArmy(k, (army as GameObj & { armyData: Army }).armyData, state),
   );
   army.onClick(() => onClick((army as GameObj & { armyData: Army }).armyData));
 
@@ -331,9 +334,72 @@ function drawHex(k: K, data: Hex): void {
   }
 }
 
-function drawArmy(k: K, data: Army): void {
+function drawArmy(k: K, data: Army, state: GameState): void {
   const pc = PLAYER_COLORS[data.owner] || [255, 255, 255];
 
+  // Draw path and destination if army has a target
+  if (data.targetQ !== null && data.targetR !== null) {
+    const validHexes = getValidHexKeys(state);
+    const path = calculatePath(data.q, data.r, data.targetQ, data.targetR, validHexes);
+    
+    // Draw path lines
+    if (path.length > 1) {
+      for (let i = 0; i < path.length - 1; i++) {
+        const from = path[i];
+        const to = path[i + 1];
+        const fromPixel = hexToPixel(from.q, from.r);
+        const toPixel = hexToPixel(to.q, to.r);
+        const currentPixel = hexToPixel(data.q, data.r);
+        
+        // Draw relative to army position
+        k.drawLine({
+          p1: k.vec2(fromPixel.x - currentPixel.x, fromPixel.y - currentPixel.y),
+          p2: k.vec2(toPixel.x - currentPixel.x, toPixel.y - currentPixel.y),
+          width: 3,
+          color: k.rgb(pc[0], pc[1], pc[2]),
+          opacity: 0.5,
+        });
+      }
+    }
+    
+    // Draw destination marker
+    const destPixel = hexToPixel(data.targetQ, data.targetR);
+    const currentPixel = hexToPixel(data.q, data.r);
+    const dx = destPixel.x - currentPixel.x;
+    const dy = destPixel.y - currentPixel.y;
+    
+    // Pulsing ring at destination
+    k.drawCircle({
+      pos: k.vec2(dx, dy),
+      radius: 15,
+      fill: false,
+      outline: { width: 3, color: k.rgb(pc[0], pc[1], pc[2]) },
+      opacity: 0.8,
+    });
+    k.drawCircle({
+      pos: k.vec2(dx, dy),
+      radius: 8,
+      color: k.rgb(pc[0], pc[1], pc[2]),
+      opacity: 0.4,
+    });
+    
+    // Draw time until next move
+    const MOVE_TIME_MS = 30 * 60 * 1000; // 30 minutes game time
+    const remainingProgress = 100 - data.moveProgress;
+    const remainingMs = (remainingProgress / 100) * MOVE_TIME_MS;
+    const timeStr = formatGameTime(remainingMs);
+    
+    k.drawText({
+      text: timeStr,
+      pos: k.vec2(0, -28),
+      size: 10,
+      anchor: "center",
+      color: k.rgb(255, 255, 255),
+      outline: { width: 2, color: k.rgb(0, 0, 0) },
+    });
+  }
+
+  // Draw army triangle
   k.drawPolygon({
     pts: [k.vec2(0, -12), k.vec2(-10, 10), k.vec2(10, 10)],
     color: k.rgb(pc[0], pc[1], pc[2]),
@@ -357,6 +423,10 @@ function drawArmy(k: K, data: Army): void {
   });
 }
 
+function getValidHexKeys(state: GameState): Set<string> {
+  return new Set(state.hexes.keys());
+}
+
 function updateMovement(state: GameState, dt: number): void {
   const MOVE_TIME = 30 * 60 * 1000;
 
@@ -365,22 +435,30 @@ function updateMovement(state: GameState, dt: number): void {
     if (army.q === army.targetQ && army.r === army.targetR) {
       army.targetQ = null;
       army.targetR = null;
+      army.path = [];
       return;
+    }
+
+    // Calculate/update path if needed
+    if (army.path.length === 0 || 
+        army.path[army.path.length - 1].q !== army.targetQ || 
+        army.path[army.path.length - 1].r !== army.targetR) {
+      const validHexes = getValidHexKeys(state);
+      army.path = calculatePath(army.q, army.r, army.targetQ, army.targetR, validHexes);
     }
 
     army.moveProgress += (dt / MOVE_TIME) * 100;
 
     if (army.moveProgress >= 100) {
-      const dq = Math.sign(army.targetQ - army.q);
-      const dr = Math.sign(army.targetR - army.r);
-
-      if (dq !== 0 && dr !== 0) {
-        army.q += dq;
-        army.r += dr;
-      } else if (dq !== 0) {
-        army.q += dq;
-      } else {
-        army.r += dr;
+      // Find next step in path
+      if (army.path.length > 1) {
+        // Remove current position from path and move to next
+        army.path.shift();
+        const next = army.path[0];
+        if (next) {
+          army.q = next.q;
+          army.r = next.r;
+        }
       }
       army.moveProgress = 0;
     }
