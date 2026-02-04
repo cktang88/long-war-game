@@ -42,17 +42,15 @@ export function gameScene(k: K): void {
   setupTimeControls(k, state);
   createHelp(k);
 
-  k.onKeyPress("q", () => {
-    const newId =
-      (state.currentPlayerId - 1 + state.players.length) % state.players.length;
-    switchPlayer(state, newId);
-    console.log("Switched to player", newId + 1);
-  });
-
-  k.onKeyPress("e", () => {
-    const newId = (state.currentPlayerId + 1) % state.players.length;
-    switchPlayer(state, newId);
-    console.log("Switched to player", newId + 1);
+  // Number keys 1-9 switch to corresponding player
+  const playerKeys = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+  playerKeys.forEach((key, index) => {
+    k.onKeyPress(key, () => {
+      if (index < state.players.length) {
+        switchPlayer(state, index);
+        console.log("Switched to player", index + 1);
+      }
+    });
   });
 
   function onHexClick(hexData: Hex): void {

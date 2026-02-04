@@ -15,9 +15,9 @@ export function createHelp(k: K): GameObj {
     const lines = [
       "Controls:",
       "WASD - Pan camera",
-      "1-5 - Game speed",
+      "Up/Down - Game speed",
       "Space - Pause",
-      "Q/E - Switch player",
+      "1-9 - Switch player",
       "P - Produce army",
       "Click - Select",
       "Right-click - Move",

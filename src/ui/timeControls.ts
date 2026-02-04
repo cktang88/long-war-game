@@ -62,24 +62,18 @@ export function createTimeControls(k: K, state: GameState): GameObj {
 }
 
 export function setupTimeControls(k: K, state: GameState): void {
-  k.onKeyPress("1", () => {
-    state.time.speed = 1;
+  k.onKeyPress("up", () => {
+    const currentIndex = SPEEDS.indexOf(state.time.speed);
+    if (currentIndex < SPEEDS.length - 1) {
+      state.time.speed = SPEEDS[currentIndex + 1];
+    }
     state.time.paused = false;
   });
-  k.onKeyPress("2", () => {
-    state.time.speed = 10;
-    state.time.paused = false;
-  });
-  k.onKeyPress("3", () => {
-    state.time.speed = 100;
-    state.time.paused = false;
-  });
-  k.onKeyPress("4", () => {
-    state.time.speed = 1000;
-    state.time.paused = false;
-  });
-  k.onKeyPress("5", () => {
-    state.time.speed = 10000;
+  k.onKeyPress("down", () => {
+    const currentIndex = SPEEDS.indexOf(state.time.speed);
+    if (currentIndex > 0) {
+      state.time.speed = SPEEDS[currentIndex - 1];
+    }
     state.time.paused = false;
   });
   k.onKeyPress("space", () => {
